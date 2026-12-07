@@ -42,7 +42,7 @@ data: EEA (CC BY 4.0) and US EPA (public domain), bundled as JSON documents.
 - The honest gap stays open: `SOURCES` is empty. The resolver
   (SCION-SOURCE-INGEST-R018) accepts only the geospatial-v1 classes; air
   quality has none, stays environment-v1 (MEDULLA-GEOSPATIAL-R001), and the
-  connector neither re-declares nor re-points a domain class (R002/R003).
+  connector neither redeclares nor re-points a domain class (R002/R003).
 - No AQI computation here: the index is engine-side maths over the served
   EPA breakpoints (MEDULLA-GEOSPATIAL-R003); the connector serves facts.
 - Full pages refuse rather than page: one catalog page and one latest page

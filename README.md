@@ -23,7 +23,7 @@ is computed engine-side from the EPA breakpoints.
 
 Air-quality observations have no class in the medulla geospatial-v1
 vocabulary — they stay environment-v1 territory — so the connector declares
-no ingest stream, never re-declares a domain class, models air quality only
+no ingest stream, never redeclares a domain class, models air quality only
 (never people), and leaves bounded sweeps, durable receipts and the
 retention window to the SDK and the engine. Licences ride the evidence
 spine: the OpenAQ terms, with the originating network's licence named per

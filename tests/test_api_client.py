@@ -45,7 +45,10 @@ def test_station_observations_reads_its_endpoints() -> None:
     assert out["bbox"] == "4,44,5,45"
     assert out["stations"] == [{"id": 123, "name": "A station"}]
     assert out["observations"] == [
-        {"location_id": 123, "latest": [{"parameter": "pm25", "value": 12.5, "unit": "ug/m3"}]}
+        {
+            "location_id": 123,
+            "latest": [{"parameter": "pm25", "value": 12.5, "unit": "ug/m3"}],
+        }
     ]
 
 
@@ -53,11 +56,15 @@ def test_station_observations_reads_its_endpoints() -> None:
 @pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
 def test_a_station_without_an_integer_id_is_skipped() -> None:
     http = MagicMock()
-    http.get.return_value = _response({"results": [{"id": "not-an-id", "name": "A station"}]})
+    http.get.return_value = _response(
+        {"results": [{"id": "not-an-id", "name": "A station"}]}
+    )
 
     out = Api(http).get_station_observations("4,44,5,45")
 
-    assert http.get.call_count == 1  # only the catalog read; no path is built from the id
+    assert (
+        http.get.call_count == 1
+    )  # only the catalog read; no path is built from the id
     assert out["observations"] == []
 
 
@@ -170,7 +177,7 @@ def test_the_ontology_declares_only_sync_bookkeeping() -> None:
         ":WeatherObservation a",
         ":Person a",
     ):
-        assert domain_class not in body, f"the connector re-declares {domain_class}"
+        assert domain_class not in body, f"the connector redeclares {domain_class}"
 
 
 # spec: CONN-AIR-QUALITY-MCP-R004
@@ -182,6 +189,10 @@ def test_the_connector_never_tracks_a_person() -> None:
     assert ":Person" not in body
     for prompt in sorted((PKG / "prompts").glob("*.json")):
         document = json.loads(prompt.read_text(encoding="utf-8"))
-        assert any("never" in rule.lower() for rule in document["agent"]["guardrails"]["never"])
-    skill = (PKG / "skills" / "air-quality-operations" / "SKILL.md").read_text(encoding="utf-8")
+        assert any(
+            "never" in rule.lower() for rule in document["agent"]["guardrails"]["never"]
+        )
+    skill = (PKG / "skills" / "air-quality-operations" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
     assert "never" in skill.lower()

@@ -18,7 +18,7 @@ observations and the reference facts; the AQI is computed engine-side from
 the EPA breakpoints (MEDULLA-GEOSPATIAL-R003 domain maths stay in the
 engine). Air-quality observations have no class in the medulla geospatial-v1
 vocabulary — they stay environment-v1 territory — so the connector declares
-no ingest stream (CONN-AIR-QUALITY-MCP-R002) and never re-declares a domain
+no ingest stream (CONN-AIR-QUALITY-MCP-R002) and never redeclares a domain
 class (CONN-AIR-QUALITY-MCP-R003).
 """
 
@@ -119,7 +119,9 @@ class Api:
             ).json()
             rows = latest.get("results") or []
             if len(rows) >= PAGE_LIMIT:
-                raise ValueError(f"station {location_id} exceeds the OpenAQ acquisition limit")
+                raise ValueError(
+                    f"station {location_id} exceeds the OpenAQ acquisition limit"
+                )
             observations.append({"location_id": location_id, "latest": rows})
         return {"bbox": bbox, "stations": stations, "observations": observations}
 
