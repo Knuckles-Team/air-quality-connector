@@ -7,11 +7,12 @@ Owner: air-quality-connector.
 The air-quality connector serves the OpenAQ station-observations surface over
 MCP: one read tool per public operation — the bounding-box station read and
 the two bundled reference reads (the EEA European Air Quality Index bands and
-the US EPA AQI breakpoints). It declares no ingest stream: air-quality
-observations have no class in the medulla geospatial-v1 vocabulary, so the
-honest seam is stated and left open (R002), the connector's own ontology
-carries only its sync-lifecycle bookkeeping (R003), and no record names a
-natural person as its subject (R004).
+the US EPA AQI breakpoints). The OpenAQ account key guards the observation
+read alone: the reference reads need no key (R005). It declares no ingest
+stream: air-quality observations have no class in the medulla geospatial-v1
+vocabulary, so the honest seam is stated and left open (R002), the
+connector's own ontology carries only its sync-lifecycle bookkeeping (R003),
+and no record names a natural person as its subject (R004).
 
 ## Caller chain
 
@@ -20,7 +21,10 @@ A caller reads the station observations through the served tool
 SDK serves one tool per `Api` method — `air_quality_connector_get_eea_bands` and
 `air_quality_connector_get_epa_breakpoints` read the bundled reference documents, no
 network — plus the prompts, skills, ontology resources and the source
-declaration through `connector://resources`. The same bundled reference
+declaration through `connector://resources`. The station read resolves the
+account key inside the tool and refuses `OPENAQ_KEY_UNAVAILABLE` while no
+usable key is configured; the reference reads build no client and need no key
+(R005). The same bundled reference
 documents are declared as MCP data resources (`reference://eea-bands`,
 `reference://epa-breakpoints`) by `air_quality_connector/tools.py`, so the connector
 accounts for its whole surface with at least one declared data resource even
@@ -74,6 +78,10 @@ An analyst agent reads the latest station values for a map box. It uses the valu
 
 **Given** no network, **When** the agent reads `air_quality_connector_get_eea_bands` or `air_quality_connector_get_epa_breakpoints`, **Then** the bundled document returns.
 
+**Given** no `OPENAQ_API_KEY` configured, **When** the agent reads a reference tool, **Then** the bundled document returns and no client is built.
+
+**Given** no usable `OPENAQ_API_KEY`, **When** the agent calls `air_quality_connector_get_station_observations`, **Then** the call raises a ValueError that names `OPENAQ_KEY_UNAVAILABLE`, builds no client and sends no request, and the refusal carries no part of the key.
+
 ### User Story 2 - Keep the vocabulary seams honest (Priority: P2)
 
 A graph owner checks that the connector forces no stream onto a class that does not exist. The owner wants the gap stated and the ontology free of domain classes.
@@ -93,7 +101,7 @@ A privacy reviewer checks that the connector tracks no natural person.
 - A station id that is not an integer is skipped and never enters a request path.
 - A bbox longer than 160 characters, or with an antimeridian crossing, raises the `BAD_BBOX` ValueError.
 - A station whose latest page holds 1000 rows raises the `ACQUISITION_LIMIT` ValueError for the whole read.
-- The OpenAQ key is missing: the SDK client factory owns that failure, not this connector.
+- The OpenAQ key is missing, empty or unusable as a header: the observation read refuses the `OPENAQ_KEY_UNAVAILABLE` ValueError and sends no request; the reference reads need no key (R005).
 
 ## Requirements
 
@@ -101,15 +109,18 @@ A privacy reviewer checks that the connector tracks no natural person.
 - **FR-002**: The connector declares no ingest stream. Rows: CONN-AIR-QUALITY-CONNECTOR-R002.
 - **FR-003**: The connector ontology declares sync bookkeeping only. Rows: CONN-AIR-QUALITY-CONNECTOR-R003.
 - **FR-004**: The connector models air quality and never a person. Rows: CONN-AIR-QUALITY-CONNECTOR-R004.
+- **FR-005**: The OpenAQ key guards only the API read: the reference reads need no key, and the observation read refuses without one. Rows: CONN-AIR-QUALITY-CONNECTOR-R005.
 
 ## Success Criteria
 
 - **SC-001**: A valid bbox read returns every station of one page, and an invalid bbox sends zero requests. Rows: CONN-AIR-QUALITY-CONNECTOR-R001.
 - **SC-002**: The declared source set holds 0 streams and the ontology holds 1 class. Rows: CONN-AIR-QUALITY-CONNECTOR-R002, CONN-AIR-QUALITY-CONNECTOR-R003.
 - **SC-003**: Zero served declarations hold a person class. Rows: CONN-AIR-QUALITY-CONNECTOR-R004.
+- **SC-004**: With no key configured, the reference reads succeed and the observation read refuses `OPENAQ_KEY_UNAVAILABLE` without sending a request. Rows: CONN-AIR-QUALITY-CONNECTOR-R005.
 
 ## Assumptions
 
 - The OpenAQ v3 API serves the locations and latest reads named in R001, and it needs the account key.
 - The SDK serves one tool per `Api` method and owns the client. The SDK also serves a ValueError as an invalid-params error without the contract code.
+- The SDK resolves a declared credential when the client builds, so the connector defers the build into the observation read and refuses before it (R005).
 - The engine computes the AQI from the served breakpoints; the connector never does.

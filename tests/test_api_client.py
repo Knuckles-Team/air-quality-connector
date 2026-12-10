@@ -27,15 +27,20 @@ def _response(payload: Any) -> MagicMock:
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001
 @pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
-def test_station_observations_reads_its_endpoints() -> None:
+def test_station_observations_reads_its_endpoints(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAQ_API_KEY", "test-account-key")
     http = MagicMock()
     http.get.side_effect = [
         _response({"results": [{"id": 123, "name": "A station"}]}),
         _response({"results": [{"parameter": "pm25", "value": 12.5, "unit": "ug/m3"}]}),
     ]
+    factory = MagicMock(return_value=http)
 
-    out = Api(http).get_station_observations("4,44,5,45")
+    out = Api(factory).get_station_observations("4,44,5,45")
 
+    factory.assert_called_once_with()
     catalog, latest = http.get.call_args_list
     assert catalog.args[0] == "/v3/locations"
     assert catalog.kwargs["params"]["bbox"] == "4,44,5,45"
@@ -54,13 +59,17 @@ def test_station_observations_reads_its_endpoints() -> None:
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001
 @pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
-def test_a_station_without_an_integer_id_is_skipped() -> None:
+def test_a_station_without_an_integer_id_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAQ_API_KEY", "test-account-key")
     http = MagicMock()
     http.get.return_value = _response(
         {"results": [{"id": "not-an-id", "name": "A station"}]}
     )
+    factory = MagicMock(return_value=http)
 
-    out = Api(http).get_station_observations("4,44,5,45")
+    out = Api(factory).get_station_observations("4,44,5,45")
 
     assert (
         http.get.call_count == 1
@@ -94,12 +103,13 @@ def test_a_bbox_outside_the_admitted_form_refuses(bbox: str) -> None:
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001
 @pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
-def test_a_full_page_refuses_the_read() -> None:
+def test_a_full_page_refuses_the_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAQ_API_KEY", "test-account-key")
     full_catalog = _response({"results": [{"id": i} for i in range(1000)]})
     http = MagicMock()
     http.get.return_value = full_catalog
     with pytest.raises(ValueError):
-        Api(http).get_station_observations("4,44,5,45")
+        Api(MagicMock(return_value=http)).get_station_observations("4,44,5,45")
     assert http.get.call_count == 1
 
     catalog = _response({"results": [{"id": 123}]})
@@ -107,19 +117,19 @@ def test_a_full_page_refuses_the_read() -> None:
     http = MagicMock()
     http.get.side_effect = [catalog, full_latest]
     with pytest.raises(ValueError):
-        Api(http).get_station_observations("4,44,5,45")
+        Api(MagicMock(return_value=http)).get_station_observations("4,44,5,45")
 
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001
 @pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_the_reference_reads_carry_their_documents() -> None:
-    http = MagicMock()
-    api = Api(http)
+    factory = MagicMock()
+    api = Api(factory)
 
     eea = api.get_eea_bands()
     epa = api.get_epa_breakpoints()
 
-    http.get.assert_not_called()
+    factory.assert_not_called()
     assert eea["limits"]["PM2.5"]["upper_bounds"] == [5, 15, 50, 90, 140]
     assert [band["label"] for band in eea["bands"]] == [
         "Good",
@@ -155,6 +165,77 @@ def test_the_reference_documents_are_served_as_data_resources() -> None:
         "reference://eea-bands",
         "reference://epa-breakpoints",
     }
+
+
+# spec: CONN-AIR-QUALITY-CONNECTOR-R005
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R005")
+def test_the_reference_reads_need_no_key_and_build_no_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENAQ_API_KEY", raising=False)
+    factory = MagicMock()
+    api = Api(factory)
+
+    eea = api.get_eea_bands()
+    epa = api.get_epa_breakpoints()
+
+    factory.assert_not_called()
+    assert eea["limits"]["PM2.5"]["upper_bounds"] == [5, 15, 50, 90, 140]
+    assert epa["breakpoints"]["PM2.5"]["rows"][0] == [0, 9.0, 0, 50]
+
+
+# spec: CONN-AIR-QUALITY-CONNECTOR-R005
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R005")
+def test_the_observation_read_refuses_without_a_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENAQ_API_KEY", raising=False)
+    factory = MagicMock()
+
+    with pytest.raises(ValueError) as raised:
+        Api(factory).get_station_observations("4,44,5,45")
+
+    message = str(raised.value)
+    assert "OPENAQ_KEY_UNAVAILABLE" in message
+    assert "OPENAQ_API_KEY" in message
+    factory.assert_not_called()
+
+
+# spec: CONN-AIR-QUALITY-CONNECTOR-R005
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R005")
+@pytest.mark.parametrize("key", ["", "leak-sentinel\r\nvalue"])
+def test_an_unusable_key_refuses_and_never_leaks_it(
+    monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    monkeypatch.setenv("OPENAQ_API_KEY", key)
+    factory = MagicMock()
+
+    with pytest.raises(ValueError) as raised:
+        Api(factory).get_station_observations("4,44,5,45")
+
+    message = str(raised.value)
+    assert "OPENAQ_KEY_UNAVAILABLE" in message
+    assert "leak-sentinel" not in message
+    factory.assert_not_called()
+
+
+# spec: CONN-AIR-QUALITY-CONNECTOR-R005
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R005")
+def test_the_observation_read_builds_the_client_only_with_a_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAQ_API_KEY", "test-account-key")
+    http = MagicMock()
+    http.get.side_effect = [
+        _response({"results": [{"id": 123, "name": "A station"}]}),
+        _response({"results": [{"parameter": "pm25", "value": 12.5, "unit": "ug/m3"}]}),
+    ]
+    factory = MagicMock(return_value=http)
+
+    out = Api(factory).get_station_observations("4,44,5,45")
+
+    factory.assert_called_once_with()
+    assert out["observations"][0]["location_id"] == 123
 
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R002

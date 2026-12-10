@@ -4,7 +4,7 @@ Governing spec: [spec.md](spec.md). Rows: [requirements.md](requirements.md).
 
 ## Summary
 
-`air_quality_connector/api_client.py` holds one method per OpenAQ operation: the station-observations read with the bounding-box form guard and the acquisition-limit ValueError, and the two bundled reference reads. `air_quality_connector/auth.py` builds the client from SDK components (`ApiKey`; OpenAQ v3 needs the free private-account key as the `X-API-Key` header). `air_quality_connector/connector_sources.py` declares no ingest stream. `air_quality_connector/tools.py` declares the bundled reference documents as MCP data resources with `@<server>.resource`. The SDK `Connector` and `run` entry serve one tool per method, the prompts, skills, ontology resources, the source declaration and those data resources.
+`air_quality_connector/api_client.py` holds one method per OpenAQ operation: the station-observations read with the bounding-box form guard, the lazy key guard and the acquisition-limit ValueError, and the two bundled reference reads. `air_quality_connector/auth.py` declares the client from SDK components (`ApiKey`; OpenAQ v3 needs the free private-account key as the `X-API-Key` header) and hands the unbuilt client factory to `Api`, so the key resolves inside the observation read that calls the API (R005). `air_quality_connector/connector_sources.py` declares no ingest stream. `air_quality_connector/tools.py` declares the bundled reference documents as MCP data resources with `@<server>.resource`. The SDK `Connector` and `run` entry serve one tool per method, the prompts, skills, ontology resources, the source declaration and those data resources.
 
 ## Technical Context
 
@@ -30,8 +30,8 @@ Governing spec: [spec.md](spec.md). Rows: [requirements.md](requirements.md).
 ```text
 air_quality_connector/
   __init__.py            existing: the Connector value
-  api_client.py          existing: Api, _bbox_box, reference_document
-  auth.py                existing: SDK client factory, ApiKey
+  api_client.py          existing: Api, _bbox_box, _require_openaq_key, reference_document
+  auth.py                existing: SDK client factory, ApiKey, get_client
   connector_contracts.py existing: tool contracts, refusals, data locations
   connector_sources.py   existing: SOURCES = ()
   tools.py               existing: reference data resources
@@ -55,7 +55,7 @@ Written to [quickstart.md](quickstart.md) (the served proof path) and [contracts
 4. **Interface depth.** The public surface is the three `Api` methods and `reference_document`. `reference_document` has two call sites: `air_quality_connector/api_client.py` and `air_quality_connector/tools.py`.
 5. **Special cases.** A station id that is not an integer is skipped by one uniform type check. No branch patches one symptom.
 6. **State.** none: the connector holds no lifecycle. The sync-run class in the ontology is bookkeeping the SDK owns.
-7. **Environment.** The deployment varies `AIR_QUALITY_BASE_URL` and `OPENAQ_API_KEY`. `air_quality_connector/auth.py` is the one configuration reader.
+7. **Environment.** The deployment varies `AIR_QUALITY_BASE_URL` and `OPENAQ_API_KEY`. `air_quality_connector/auth.py` is the one configuration reader: it declares the URL and the key scheme, and the observation read resolves the key through the SDK secret resolver inside the tool (R005).
 
 Decisions:
 
@@ -65,10 +65,11 @@ Decisions:
 - The connector computes no AQI. The engine computes it from the served EPA breakpoints.
 - A full page refuses rather than pages. Paging belongs to the SDK source lifecycle.
 - The key is a secret. The SDK auth declaration sends `OPENAQ_API_KEY` as the `X-API-Key` header.
+- The key resolves lazily, inside the observation read (R005): the SDK resolves a declared credential when the client builds, so the factory stays unbuilt until the read that calls the API runs. The reference reads build no client and need no key, and the read refuses `OPENAQ_KEY_UNAVAILABLE` before it builds when no usable key resolves.
 
 ## Phase 2: Task approach
 
-Producer first: the tool surface (T001), then the source declaration (T002) and the ontology (T003), then the ethics boundary (T004). Each task lands with its bound test.
+Producer first: the tool surface (T001), then the source declaration (T002) and the ontology (T003), then the ethics boundary (T004), then the key posture of the reads (T005). Each task lands with its bound test.
 
 ## Complexity Tracking
 
@@ -80,7 +81,7 @@ Gates: `ruff`, `pytest -q` with the 60 s per-test timeout, and the pre-commit wa
 
 ## Production caller chain
 
-Console script `air-quality-connector` (`pyproject.toml:21`) starts `scion_sdk.cli:serve`. It loads `air_quality_connector/__init__.py::connector` through the entry point at `pyproject.toml:25`. The SDK `run` serves one tool per `Api` method from `air_quality_connector/api_client.py`. Each call builds the client through `air_quality_connector/auth.py::get_client`. The resources come from `air_quality_connector/tools.py::register_reference_tools`.
+Console script `air-quality-connector` (`pyproject.toml:21`) starts `scion_sdk.cli:serve`. It loads `air_quality_connector/__init__.py::connector` through the entry point at `pyproject.toml:25`. The SDK `run` serves one tool per `Api` method from `air_quality_connector/api_client.py`. Each call takes the client through `air_quality_connector/auth.py::get_client`, which hands the SDK client factory to `Api` unbuilt; the station-observations read builds the client through the factory once its key guard passes. The resources come from `air_quality_connector/tools.py::register_reference_tools`.
 
 ## Cross-repo seams
 

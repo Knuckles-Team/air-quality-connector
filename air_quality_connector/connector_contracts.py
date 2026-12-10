@@ -35,6 +35,10 @@ CONTRACTS = (
                         "ACQUISITION_LIMIT",
                         "a page of the read is full: the bounding box or station exceeds the OpenAQ acquisition limit",
                     ),
+                    Refusal(
+                        "OPENAQ_KEY_UNAVAILABLE",
+                        "the OpenAQ account key OPENAQ_API_KEY is not configured; the read needs it and sends no request",
+                    ),
                 ),
             ),
             ToolStep(

@@ -5,8 +5,10 @@ API: the locations search (`/v3/locations?bbox=<west,south,east,north>`) and
 the latest values of one location (`/v3/locations/{id}/latest`). v3 needs a
 free private-account key: the SDK-governed auth declaration sends it as the
 `X-API-Key` header from env `OPENAQ_API_KEY` (GEV reads the same endpoints
-through a local proxy with that key). Read-only: the surface has no write or
-delete path.
+through a local proxy with that key). The key resolves lazily, inside the
+observation read that calls the API: that read refuses `OPENAQ_KEY_UNAVAILABLE`
+while no usable key is configured, and the bundled reference reads build no
+client and need no key. Read-only: the surface has no write or delete path.
 
 The EEA European Air Quality Index bands and the US EPA AQI breakpoints are
 static reference data — no runtime read from the EEA or the EPA — bundled as
@@ -26,8 +28,12 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from scion_sdk.auth.values import resolved_credential
+from scion_sdk.credentials.resolver import CredentialUnavailableError
 
 #: One OpenAQ page: a full page means the read exceeds the acquisition limit.
 PAGE_LIMIT = 1000
@@ -38,6 +44,14 @@ LOCATIONS_PATH = "/v3/locations"
 LATEST_PATH = "/v3/locations/{location_id}/latest"
 
 REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
+
+#: The account key the observation read needs; ``auth.py`` declares the SDK
+#: auth scheme that sends it, and the reference reads need no key at all.
+OPENAQ_API_KEY_ENV = "OPENAQ_API_KEY"
+#: The secret reference the SDK resolver reads for that key.
+OPENAQ_KEY_REFERENCE = f"env://{OPENAQ_API_KEY_ENV}"
+#: The named refusal of the observation read while the key is unavailable.
+OPENAQ_KEY_UNAVAILABLE = "OPENAQ_KEY_UNAVAILABLE"
 
 
 def _bbox_box(bbox: str) -> None:
@@ -76,10 +90,30 @@ def reference_document(name: str) -> dict[str, Any]:
     return json.loads((REFERENCE_DIR / name).read_text(encoding="utf-8"))
 
 
+def _require_openaq_key() -> None:
+    """Refuse the observation read while the account key is unavailable.
+
+    The secret resolves here — inside the tool that calls the API — through
+    the SDK resolver; the refusal names the code and never a value. The read
+    builds no client and sends no request without a usable key.
+    """
+    try:
+        resolved_credential(OPENAQ_KEY_REFERENCE, None)
+    except (CredentialUnavailableError, ValueError):
+        raise ValueError(
+            f"{OPENAQ_KEY_UNAVAILABLE}: the station-observations read needs the "
+            f"OpenAQ account key {OPENAQ_API_KEY_ENV}; it is not configured or "
+            "not usable as a request header"
+        ) from None
+
+
 class Api:
     """One method per OpenAQ air-quality API operation."""
 
-    def __init__(self, http: Any) -> None:
+    def __init__(self, http: Callable[[], Any]) -> None:
+        # The SDK-governed client factory from `auth.py`; it builds the client
+        # on first call, so the key resolves inside the read that calls the
+        # API, never at server start.
         self._http = http
 
     def get_station_observations(self, bbox: str) -> dict[str, Any]:
@@ -89,10 +123,13 @@ class Api:
         through a local proxy with its `OPENAQ_API_KEY`). One catalog page
         and one latest-values page per station are read; a full page (1000
         rows) refuses — paging beyond one page belongs to the SDK source
-        lifecycle, not to this read. Read-only.
+        lifecycle, not to this read. The read needs the account key and
+        refuses `OPENAQ_KEY_UNAVAILABLE` without it. Read-only.
         """
         _bbox_box(bbox)
-        catalog = self._http.get(
+        _require_openaq_key()
+        http = self._http()
+        catalog = http.get(
             LOCATIONS_PATH,
             params={
                 "bbox": bbox,
@@ -113,7 +150,7 @@ class Api:
             location_id = station.get("id")
             if not isinstance(location_id, int) or isinstance(location_id, bool):
                 continue
-            latest = self._http.get(
+            latest = http.get(
                 LATEST_PATH.format(location_id=location_id),
                 params={"limit": PAGE_LIMIT, "page": 1},
             ).json()
@@ -126,7 +163,7 @@ class Api:
         return {"bbox": bbox, "stations": stations, "observations": observations}
 
     def get_eea_bands(self) -> dict[str, Any]:
-        """Read the bundled EEA European Air Quality Index bands (no network).
+        """Read the bundled EEA European Air Quality Index bands (no network, no key).
 
         The revised hourly pollutant bands (PM2.5, PM10, NO2, O3, SO2) and
         their category names, with the WHO-based carbon monoxide steps.
@@ -136,7 +173,7 @@ class Api:
         return reference_document("eea-bands.json")
 
     def get_epa_breakpoints(self) -> dict[str, Any]:
-        """Read the bundled US EPA AQI breakpoints (no network).
+        """Read the bundled US EPA AQI breakpoints (no network, no key).
 
         The AQI categories and the Table 6 breakpoints of the Technical
         Assistance Document for the Reporting of Daily Air Quality. Static

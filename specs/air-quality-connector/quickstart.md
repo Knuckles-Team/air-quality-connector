@@ -6,7 +6,7 @@ Governing spec: [spec.md](spec.md). The served proof is `tests/test_api_client.p
 
 1. Install the package with `uv sync`.
 2. Set `AIR_QUALITY_BASE_URL` to the OpenAQ API base URL.
-3. Set `OPENAQ_API_KEY` to the account key. The SDK sends it as the `X-API-Key` header.
+3. Set `OPENAQ_API_KEY` to the account key to serve the station-observations read. The SDK sends it as the `X-API-Key` header. Without a usable key that read refuses `OPENAQ_KEY_UNAVAILABLE`; the bundled reference reads and resources work keyless.
 
 ## Serve
 
