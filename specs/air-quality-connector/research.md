@@ -14,6 +14,8 @@ Governing spec: [spec.md](spec.md). Plan: [plan.md](plan.md).
 - Contract: `air_quality_connector/connector_contracts.py:31`, `:35` and `:39` declare the refusals `BAD_BBOX`, `ACQUISITION_LIMIT` and `OPENAQ_KEY_UNAVAILABLE`.
 - Contract: `air_quality_connector/connector_contracts.py:69` declares the data location and `:78` the role.
 - Contract: `air_quality_connector/connector_sources.py:21` declares `SOURCES = ()`.
+- Dependency: `pyproject.toml:11` holds the scion-sdk requirement the connector installs.
+- Exception: the bbox and acquisition-limit guards raise `RefusalError`, defined by the scion-sdk release the dependency list names (`pyproject.toml:11`); cross-repo row `SCION-CONNECTOR-CONTROL-R025.9` serves it as a stable code.
 - Contract: `contracts/geospatial-mapping.md:1` and `contracts/source-ingest-resolver.md:1` name the two seams.
 - Guard: `air_quality_connector/api_client.py:56` (`_bbox_box`), `:92` (`_require_openaq_key`) and `:38` (`PAGE_LIMIT`).
 - Existing row: `CONN-AIR-QUALITY-CONNECTOR-R001`, `CONN-AIR-QUALITY-CONNECTOR-R002`, `CONN-AIR-QUALITY-CONNECTOR-R003`, `CONN-AIR-QUALITY-CONNECTOR-R004` and `CONN-AIR-QUALITY-CONNECTOR-R005`.
@@ -49,6 +51,7 @@ Governing spec: [spec.md](spec.md). Plan: [plan.md](plan.md).
 - constitution: none found
 - ecosystem-boundaries: none found; the engine owns the AQI and the SDK owns paging
 - C-1: The service deploy note names `AIR_QUALITY_TOKEN`, while the code reads `OPENAQ_API_KEY`. Resolution: decided D-3; the service note carried the fix with the rename (`services/air-quality-connector/README.md` now names `OPENAQ_API_KEY`).
+- C-2: Decision D-4 names a plain ValueError, while the bbox and acquisition-limit guards now raise the typed RefusalError. Resolution: decided D-7.
 
 ## Alternatives
 
@@ -67,10 +70,11 @@ Governing spec: [spec.md](spec.md). Plan: [plan.md](plan.md).
 - D-5: The resolver claim rests on the connector source docstring and the cross-repo row, and the cross-repo index checks it later.
 - D-4: The connector keeps the contract codes as declared names and raises ValueError, because the SDK offers no code mapping.
 - D-6: The key resolves lazily, inside the observation read: the SDK resolves a declared credential when the client builds, so `get_client` hands the unbuilt factory to `Api`, and the read refuses `OPENAQ_KEY_UNAVAILABLE` before it builds when no usable key resolves. The refusal message carries the code, so the served error names it; the message never carries the key or any part of it.
+- D-7: scion-sdk 0.16 offers the typed-refusal exception `RefusalError`, so the bbox and acquisition-limit guards raise it with the declared codes; D-4's ValueError form is superseded for them.
 
 ## SDK refusal mapping
 
-Fact: the SDK invokes an `Api` method with no exception handler (`scion_sdk/mcp/_method_invoke.py:98-137`). The served middleware stack puts `TypedRefusalErrorHandlingMiddleware` first (`scion_sdk/mcp/middleware.py:125-128`). That class passes through only an exception with an integer `code` and a string `reason`, or a `PermissionError` (`scion_sdk/mcp/middleware.py:59-78`). A plain ValueError or TypeError falls to the stock handler, which returns the MCP error `-32602 Invalid params: <message>` (`fastmcp/server/middleware/error_handling.py:105-106`). The SDK reads `Refusal(code=...)` entries only to render the contract graph and to count declared refusals (`scion_sdk/surface_contracts/__init__.py:335-341`, `:565-570`). It maps no code onto a raised exception. The caller sees the message text and the invalid-params code, and never the contract code.
+Fact: scion-sdk 0.16 defines `RefusalError(reason, message)` in `scion_sdk/exceptions.py` (SCION-CONNECTOR-CONTROL-R025.9). The bbox and acquisition-limit guards raise it with their declared codes. The served middleware stack puts `TypedRefusalErrorHandlingMiddleware` first (`scion_sdk/mcp/middleware.py`). That class serves an exception that names an integer `code` and a string `reason` as an MCP error carrying that code, the message `"<reason>: <message>"` and data `{"reason": <reason>}` (`scion_sdk/mcp/middleware.py:59-78`). A plain ValueError or TypeError still falls to the stock handler, which returns `-32602 Invalid params`; the bbox and acquisition-limit guards raise no plain refusal for their declared codes, and the observation read's key guard (R005) names `OPENAQ_KEY_UNAVAILABLE` in the ValueError message the served error carries (D-6). The SDK reads `Refusal(code=...)` entries to render the contract graph and to count declared refusals (`scion_sdk/surface_contracts/__init__.py:335-341`, `:565-570`). The caller sees the stable code, the message and the reason.
 
 ## Review
 

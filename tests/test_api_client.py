@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastmcp import FastMCP
+from scion_sdk.exceptions import RefusalError
 
 from air_quality_connector.api_client import Api
 from air_quality_connector.connector_contracts import LOCATIONS
@@ -97,8 +98,9 @@ def test_a_station_without_an_integer_id_is_skipped(
     ],
 )
 def test_a_bbox_outside_the_admitted_form_refuses(bbox: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(RefusalError) as error:
         Api(MagicMock()).get_station_observations(bbox)
+    assert error.value.reason == "BAD_BBOX"
 
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001
@@ -108,16 +110,18 @@ def test_a_full_page_refuses_the_read(monkeypatch: pytest.MonkeyPatch) -> None:
     full_catalog = _response({"results": [{"id": i} for i in range(1000)]})
     http = MagicMock()
     http.get.return_value = full_catalog
-    with pytest.raises(ValueError):
+    with pytest.raises(RefusalError) as error:
         Api(MagicMock(return_value=http)).get_station_observations("4,44,5,45")
+    assert error.value.reason == "ACQUISITION_LIMIT"
     assert http.get.call_count == 1
 
     catalog = _response({"results": [{"id": 123}]})
     full_latest = _response({"results": [{"parameter": "pm25"}] * 1000})
     http = MagicMock()
     http.get.side_effect = [catalog, full_latest]
-    with pytest.raises(ValueError):
+    with pytest.raises(RefusalError) as error:
         Api(MagicMock(return_value=http)).get_station_observations("4,44,5,45")
+    assert error.value.reason == "ACQUISITION_LIMIT"
 
 
 # spec: CONN-AIR-QUALITY-CONNECTOR-R001

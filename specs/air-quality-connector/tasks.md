@@ -9,3 +9,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R001 description`. Order is prod
 - [x] T003 [US2] CONN-AIR-QUALITY-CONNECTOR-R003 The ontology declares lifecycle bookkeeping only.
 - [x] T004 [US3] CONN-AIR-QUALITY-CONNECTOR-R004 The ethics boundary: air quality, never people.
 - [x] T005 [US1] CONN-AIR-QUALITY-CONNECTOR-R005 The key guards only the API read: the reference reads need no key; the observation read refuses OPENAQ_KEY_UNAVAILABLE without one.
+- [x] T006 [US1] CONN-AIR-QUALITY-CONNECTOR-R006 Serve the scion-sdk 0.16 line: move the pin, relock, and bind the test.
