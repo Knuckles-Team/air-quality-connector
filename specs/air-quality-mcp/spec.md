@@ -59,3 +59,57 @@ are owned by medulla (MEDULLA-GEOSPATIAL); the source-ingest family convention
 is owned by scion-sdk (SCION-SOURCE-INGEST-R018). This spec owns this
 connector's behavior against those contracts, including the honest gap it
 leaves open.
+
+## User Scenarios & Testing
+
+### User Story 1 - Read air quality for a map box (Priority: P1)
+
+An analyst agent reads the latest station values for a map box. It uses the values and the bundled reference bands to explain air quality at a place.
+
+**Given** a bbox of four ordered finite coordinates, **When** the agent calls `air_quality_get_station_observations`, **Then** the result holds the bbox, its stations and each station's latest values.
+
+**Given** a bbox outside the admitted form, **When** the agent calls the tool, **Then** the call raises a ValueError that the contract names `BAD_BBOX`, and it sends no request.
+
+**Given** a page of 1000 rows, **When** the tool reads it, **Then** the call raises a ValueError that the contract names `ACQUISITION_LIMIT`.
+
+**Given** no network, **When** the agent reads `air_quality_get_eea_bands` or `air_quality_get_epa_breakpoints`, **Then** the bundled document returns.
+
+### User Story 2 - Keep the vocabulary seams honest (Priority: P2)
+
+A graph owner checks that the connector forces no stream onto a class that does not exist. The owner wants the gap stated and the ontology free of domain classes.
+
+**Given** the source declaration, **When** the SDK loads it, **Then** it holds no ingest stream.
+
+**Given** the connector ontology, **When** the SDK serves it, **Then** it declares only the sync-run class and its stream property.
+
+### User Story 3 - Model air, never people (Priority: P2)
+
+A privacy reviewer checks that the connector tracks no natural person.
+
+**Given** the data locations, ontology, prompts and skill, **When** the reviewer reads them, **Then** none holds a person class and each states the never rule.
+
+### Edge Cases
+
+- A station id that is not an integer is skipped and never enters a request path.
+- A bbox longer than 160 characters, or with an antimeridian crossing, raises the `BAD_BBOX` ValueError.
+- A station whose latest page holds 1000 rows raises the `ACQUISITION_LIMIT` ValueError for the whole read.
+- The OpenAQ key is missing: the SDK client factory owns that failure, not this connector.
+
+## Requirements
+
+- **FR-001**: The connector serves one tool per OpenAQ operation and the reference documents as data resources. Rows: CONN-AIR-QUALITY-MCP-R001.
+- **FR-002**: The connector declares no ingest stream. Rows: CONN-AIR-QUALITY-MCP-R002.
+- **FR-003**: The connector ontology declares sync bookkeeping only. Rows: CONN-AIR-QUALITY-MCP-R003.
+- **FR-004**: The connector models air quality and never a person. Rows: CONN-AIR-QUALITY-MCP-R004.
+
+## Success Criteria
+
+- **SC-001**: A valid bbox read returns every station of one page, and an invalid bbox sends zero requests. Rows: CONN-AIR-QUALITY-MCP-R001.
+- **SC-002**: The declared source set holds 0 streams and the ontology holds 1 class. Rows: CONN-AIR-QUALITY-MCP-R002, CONN-AIR-QUALITY-MCP-R003.
+- **SC-003**: Zero served declarations hold a person class. Rows: CONN-AIR-QUALITY-MCP-R004.
+
+## Assumptions
+
+- The OpenAQ v3 API serves the locations and latest reads named in R001, and it needs the account key.
+- The SDK serves one tool per `Api` method and owns the client. The SDK also serves a ValueError as an invalid-params error without the contract code.
+- The engine computes the AQI from the served breakpoints; the connector never does.

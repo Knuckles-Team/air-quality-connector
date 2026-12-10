@@ -1,0 +1,80 @@
+# CONN-AIR-QUALITY-MCP — Research
+
+Governing spec: [spec.md](spec.md). Plan: [plan.md](plan.md).
+
+## Grounding
+
+- Entry point: `pyproject.toml:21` binds the console script `air-quality-mcp` to `scion_sdk.cli:serve`.
+- Entry point: `pyproject.toml:25` binds the connector entry point to `air_quality_mcp/__init__.py:8` (`connector`).
+- Caller: the SDK serves each `Api` method of `air_quality_mcp/api_client.py:79` as one tool.
+- Caller: `air_quality_mcp/auth.py:20` (`get_client`) builds the `Api` over the SDK client from `air_quality_mcp/auth.py:12`.
+- Caller: `air_quality_mcp/tools.py:21` (`register_reference_tools`) calls `reference_document` at `air_quality_mcp/api_client.py:70`.
+- Data store: none at runtime. `air_quality_mcp/api_client.py:40` points at the bundled `air_quality_mcp/reference/` documents.
+- Data store: `air_quality_mcp/ontology/air-quality.ttl:22` declares `AirQualitySyncRun`.
+- Contract: `air_quality_mcp/connector_contracts.py:31` and `:35` declare the refusals `BAD_BBOX` and `ACQUISITION_LIMIT`.
+- Contract: `air_quality_mcp/connector_contracts.py:65` declares the data location and `:74` the role.
+- Contract: `air_quality_mcp/connector_sources.py:21` declares `SOURCES = ()`.
+- Contract: `contracts/geospatial-mapping.md:1` and `contracts/source-ingest-resolver.md:1` name the two seams.
+- Guard: `air_quality_mcp/api_client.py:43` (`_bbox_box`) and `:33` (`PAGE_LIMIT`).
+- Existing row: `CONN-AIR-QUALITY-MCP-R001`, `CONN-AIR-QUALITY-MCP-R002`, `CONN-AIR-QUALITY-MCP-R003` and `CONN-AIR-QUALITY-MCP-R004`.
+- Cross-repo row: `MEDULLA-GEOSPATIAL-R001` (vocabulary and ethics line) and `MEDULLA-GEOSPATIAL-R003` (engine-side AQI maths).
+- Cross-repo row: `SCION-SOURCE-INGEST-R018` (class resolver) and `SCION-SOURCE-INGEST-R001` (source lifecycle).
+- Cross-repo row: `PIPE-GATES-R014` (at least one declared data resource).
+
+## Assumptions
+
+- A-1: OpenAQ v3 needs an account key sent as `X-API-Key`. Status: resolved-by-fact `air_quality_mcp/auth.py:14`. Decision: the SDK auth declaration sends `OPENAQ_API_KEY`.
+- A-2: One catalog page and one latest page per station fit the read. Status: decided D-1. Decision: a full page of 1000 rows refuses, and paging belongs to the SDK source lifecycle.
+- A-3: Air quality has no geospatial-v1 class. Status: resolved-by-fact `air_quality_mcp/connector_sources.py:1` and `tests/test_api_client.py::test_the_declared_sources_stay_empty`. Decision: declare no stream.
+- A-4: The AQI is engine maths. Status: resolved-by-fact `air_quality_mcp/api_client.py:16`. Decision: the connector serves the breakpoints and computes nothing.
+- A-5: The bundled documents need no network. Status: resolved-by-fact `air_quality_mcp/api_client.py:76`. Decision: the reference tools read package files.
+- A-6: A station id that is not an integer may be hostile. Status: decided D-2. Decision: skip it, never interpolate it into a path.
+
+## Gap sweep
+
+- crud: n/a: the surface is read-only and has no create, update or delete path
+- consumers: CONN-AIR-QUALITY-MCP-R001
+- config: CONN-AIR-QUALITY-MCP-R001
+- docs: CONN-AIR-QUALITY-MCP-R001
+- observability: n/a: the SDK serves traces and metrics for each tool call, and the connector adds none
+- security-privacy: CONN-AIR-QUALITY-MCP-R004
+- performance: CONN-AIR-QUALITY-MCP-R001
+- deploy: n/a: the SDK serves the connector and the service repository path deploys it
+- non-goals: CONN-AIR-QUALITY-MCP-R002
+
+## Contradictions
+
+- same-repo: none found against the rows of this repository
+- cross-repo-index: none found; the index is absent locally, so the cited rows are checked by name only
+- constitution: none found
+- ecosystem-boundaries: none found; the engine owns the AQI and the SDK owns paging
+- C-1: The service deploy note names `AIR_QUALITY_TOKEN`, while the code reads `OPENAQ_API_KEY`. Resolution: decided D-3. Decision: the code is the fact, and the service note needs a fix in its own repository.
+
+## Alternatives
+
+- Force the observations onto a geospatial-v1 class. Rejected: no class fits, and a forced class misstates the data.
+- Compute the AQI in the connector. Rejected: the engine owns domain maths and one computation avoids drift.
+- Page through all stations in the read. Rejected: paging belongs to the SDK source lifecycle with durable receipts.
+- Serve the reference documents only as tools. Rejected: the connector surface standard needs one declared data resource.
+- Read the EEA and EPA sources at run time. Rejected: the reference facts change rarely, and a bundled copy needs no network.
+
+## Decisions
+
+- D-1: A full page refuses, and paging belongs to the SDK source lifecycle.
+- D-2: A station id that is not an integer is skipped and never enters a path.
+- D-3: The code is the fact for the key name, and the service note needs its own fix.
+- D-5: The resolver claim rests on the connector source docstring and the cross-repo row, and the cross-repo index checks it later.
+- D-4: The connector keeps the contract codes as declared names and raises ValueError, because the SDK offers no code mapping.
+
+## SDK refusal mapping
+
+Fact: the SDK invokes an `Api` method with no exception handler (`scion_sdk/mcp/_method_invoke.py:98-137`). The served middleware stack puts `TypedRefusalErrorHandlingMiddleware` first (`scion_sdk/mcp/middleware.py:125-128`). That class passes through only an exception with an integer `code` and a string `reason`, or a `PermissionError` (`scion_sdk/mcp/middleware.py:59-78`). A plain ValueError or TypeError falls to the stock handler, which returns the MCP error `-32602 Invalid params: <message>` (`fastmcp/server/middleware/error_handling.py:105-106`). The SDK reads `Refusal(code=...)` entries only to render the contract graph and to count declared refusals (`scion_sdk/surface_contracts/__init__.py:335-341`, `:565-570`). It maps no code onto a raised exception. The caller sees the message text and the invalid-params code, and never the contract code.
+
+## Review
+
+- Author: connector author agent
+- Reviewer: independent reviewer agent
+- R-1: The contract declares `BAD_BBOX` and `ACQUISITION_LIMIT`, yet the code raises a plain ValueError and the SDK never maps the codes. Closed by: decided D-4.
+- R-2: The rows said the SDK client sets the request timeout, and no cited code shows it. Closed by: CONN-AIR-QUALITY-MCP-R001.
+- R-3: Prose said calls refuse with the typed codes, which the served error does not carry. Closed by: CONN-AIR-QUALITY-MCP-R001.
+- R-4: The contract text names `scion_sdk.geospatial.resolve_ontology_class`, which the installed SDK 0.15.1 does not contain. Closed by: decided D-5.

@@ -1,53 +1,88 @@
 # CONN-AIR-QUALITY-MCP — Plan
 
-## Architecture
+Governing spec: [spec.md](spec.md). Rows: [requirements.md](requirements.md).
 
-`air_quality_mcp/api_client.py` holds one method per OpenAQ operation: the
-station-observations read with the bounding-box form guard and the
-acquisition-limit refusal, and the two bundled reference reads that ship with
-the package. `air_quality_mcp/auth.py` builds the client from SDK components
-(`ApiKey` — OpenAQ v3 needs the free private-account key as the `X-API-Key`
-header). `air_quality_mcp/connector_sources.py` declares no ingest stream.
-`air_quality_mcp/tools.py` is the connector's own registrar module: it declares
-the bundled reference documents as MCP data resources with `@<server>.resource`,
-the connector-surface standard's at-least-one-data-resource. The SDK `Connector`
-and `run` entry serve one tool per method, the prompts, skills, ontology
-resources, the source declaration and those data resources.
+## Summary
 
-## Interfaces
+`air_quality_mcp/api_client.py` holds one method per OpenAQ operation: the station-observations read with the bounding-box form guard and the acquisition-limit ValueError, and the two bundled reference reads. `air_quality_mcp/auth.py` builds the client from SDK components (`ApiKey`; OpenAQ v3 needs the free private-account key as the `X-API-Key` header). `air_quality_mcp/connector_sources.py` declares no ingest stream. `air_quality_mcp/tools.py` declares the bundled reference documents as MCP data resources with `@<server>.resource`. The SDK `Connector` and `run` entry serve one tool per method, the prompts, skills, ontology resources, the source declaration and those data resources.
 
-Entry point `scion_sdk.connector`: `air-quality-mcp = "air_quality_mcp:connector"`.
-Settings: `AIR_QUALITY_BASE_URL`, `OPENAQ_API_KEY`. Tools:
-`air_quality_get_station_observations`, `air_quality_get_eea_bands`,
-`air_quality_get_epa_breakpoints`. Resources: `reference://eea-bands`,
-`reference://epa-breakpoints`. Source: none declared (R002).
+## Technical Context
 
-## Reuse
+- **Language/Version**: Python 3.12 or newer (the repository standard).
+- **Primary Dependencies**: `scion-sdk` (connector, auth, surface contracts) and `fastmcp` through the SDK.
+- **Storage**: none at runtime; two bundled JSON reference documents under `air_quality_mcp/reference/`.
+- **Testing**: `pytest` with a mock HTTP client in `tests/test_api_client.py`; 60 s per-test timeout in `pytest.ini`.
+- **Target Platform**: Linux console script over stdio, plus the published container image.
+- **Project Type**: connector library with a console entry point.
+- **Performance Goals**: one catalog read plus one latest read per station; the connector sets no timeout of its own.
+- **Constraints**: read-only; one page of 1000 rows per read; no credential in source.
+- **Scale/Scope**: three tools, two resources, zero ingest streams, one ontology class.
 
-Auth, TLS, delegation and retries: `scion_sdk.auth.client_factory`. Paging,
-bounded sweeps and durable receipts: the SDK source lifecycle
-(SCION-SOURCE-INGEST-R001). The AQI: computed engine-side from the EPA
-breakpoints this connector serves (MEDULLA-GEOSPATIAL-R003). The reference
-data: EEA (CC BY 4.0) and US EPA (public domain), bundled as JSON documents.
+## Constitution Check
 
-## Decisions
+- R-I. One external system: pass. The connector wraps OpenAQ and its bundled reference facts only.
+- R-II. One tool per API operation: pass. Each `Api` method is one tool; none dispatches by action.
+- R-III. The SDK is the only dependency: pass. Auth, TLS, retries and paging come from SDK components.
+- Organization limits: pass. The connector sets no numeric limit of its own.
 
-- Three read tools, not a dispatch surface: the observations read is one
-  operation, and the two reference documents are served as their own reads
-  beside it, no network.
-- The reference facts are also data resources: `air_quality_mcp/tools.py`
-  declares them with `@<server>.resource`, so the connector satisfies the
-  connector-surface standard's at-least-one-data-resource without declaring an
-  ingest stream (the geospatial resolver has no class for air quality, R002).
-- The honest gap stays open: `SOURCES` is empty. The resolver
-  (SCION-SOURCE-INGEST-R018) accepts only the geospatial-v1 classes; air
-  quality has none, stays environment-v1 (MEDULLA-GEOSPATIAL-R001), and the
-  connector neither redeclares nor re-points a domain class (R002/R003).
-- No AQI computation here: the index is engine-side maths over the served
-  EPA breakpoints (MEDULLA-GEOSPATIAL-R003); the connector serves facts.
-- Full pages refuse rather than page: one catalog page and one latest page
-  per station, mirroring the source project's acquisition limit; paging
-  beyond one page belongs to the SDK source lifecycle.
-- A free key is still a secret: the SDK auth declaration sends
-  `OPENAQ_API_KEY` as the `X-API-Key` header; nothing credential-shaped in
-  source or config.
+## Project Structure
+
+```text
+air_quality_mcp/
+  __init__.py            existing: the Connector value
+  api_client.py          existing: Api, _bbox_box, reference_document
+  auth.py                existing: SDK client factory, ApiKey
+  connector_contracts.py existing: tool contracts, refusals, data locations
+  connector_sources.py   existing: SOURCES = ()
+  tools.py               existing: reference data resources
+  ontology/air-quality.ttl  existing: sync bookkeeping ontology
+  reference/             existing: eea-bands.json, epa-breakpoints.json
+  prompts/ skills/       existing: served content
+tests/test_api_client.py existing: all bound tests
+```
+
+## Phase 0: Research
+
+Unknowns existed and are resolved in [research.md](research.md): the geospatial vocabulary gap, the key header and the page limit.
+
+## Phase 1: Design
+
+Written to [quickstart.md](quickstart.md) (the served proof path) and [contracts/](contracts/) (the two seams).
+
+1. **Owner.** This repository owns every row. Medulla owns the vocabulary and the AQI maths; the SDK owns the resolver and the source lifecycle.
+2. **Cohesion.** The bbox guard lives beside the read it protects. The reference documents and their resources live beside each other. Ontology and sources change for other reasons and stay apart.
+3. **Dependency direction.** Package code imports the SDK and the standard library only. `tools.py` imports `api_client.py`, never the reverse.
+4. **Interface depth.** The public surface is the three `Api` methods and `reference_document`. `reference_document` has two call sites: `air_quality_mcp/api_client.py` and `air_quality_mcp/tools.py`.
+5. **Special cases.** A station id that is not an integer is skipped by one uniform type check. No branch patches one symptom.
+6. **State.** none: the connector holds no lifecycle. The sync-run class in the ontology is bookkeeping the SDK owns.
+7. **Environment.** The deployment varies `AIR_QUALITY_BASE_URL` and `OPENAQ_API_KEY`. `air_quality_mcp/auth.py` is the one configuration reader.
+
+Decisions:
+
+- Three read tools, not a dispatch surface. The reference documents are their own reads, with no network.
+- The reference facts are also data resources, so the connector meets the data-resource rule without an ingest stream.
+- `SOURCES` stays empty. The resolver accepts only the geospatial-v1 classes, and air quality has none.
+- The connector computes no AQI. The engine computes it from the served EPA breakpoints.
+- A full page refuses rather than pages. Paging belongs to the SDK source lifecycle.
+- The key is a secret. The SDK auth declaration sends `OPENAQ_API_KEY` as the `X-API-Key` header.
+
+## Phase 2: Task approach
+
+Producer first: the tool surface (T001), then the source declaration (T002) and the ontology (T003), then the ethics boundary (T004). Each task lands with its bound test.
+
+## Complexity Tracking
+
+none. The check passed.
+
+## Build contract
+
+Gates: `ruff`, `pytest -q` with the 60 s per-test timeout, and the pre-commit wave of `.pre-commit-config.yaml`. Code shapes: one `Api` method per operation, declarations as data, no copy of an SDK capability.
+
+## Production caller chain
+
+Console script `air-quality-mcp` (`pyproject.toml:21`) starts `scion_sdk.cli:serve`. It loads `air_quality_mcp/__init__.py::connector` through the entry point at `pyproject.toml:25`. The SDK `run` serves one tool per `Api` method from `air_quality_mcp/api_client.py`. Each call builds the client through `air_quality_mcp/auth.py::get_client`. The resources come from `air_quality_mcp/tools.py::register_reference_tools`.
+
+## Cross-repo seams
+
+- `MEDULLA-GEOSPATIAL-R001`, owned by medulla: the vocabulary seam. This repository's row is `CONN-AIR-QUALITY-MCP-R002`. See [contracts/geospatial-mapping.md](contracts/geospatial-mapping.md).
+- `SCION-SOURCE-INGEST-R018`, owned by scion-sdk: the resolver seam. This repository's row is `CONN-AIR-QUALITY-MCP-R002`. See [contracts/source-ingest-resolver.md](contracts/source-ingest-resolver.md).
