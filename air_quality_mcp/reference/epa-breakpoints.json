@@ -1,0 +1,105 @@
+{
+  "name": "US EPA Air Quality Index (AQI) breakpoints",
+  "source": "US EPA, Technical Assistance Document for the Reporting of Daily Air Quality (AQI), Table 6 and Equation 1",
+  "url": "https://www.airnow.gov/aqi/",
+  "licence": "U.S. public domain (federal government publication)",
+  "note": "Each row is [concentration low, concentration high, index low, index high] for one averaging period. Decimals are truncated to the row's digits before placement; the index interpolates linearly within a row (Equation 1) and above the top row runs on past 500 in the hazardous row. The AQI is computed engine-side from these breakpoints; this connector serves the facts, never an index. Not an official reading anywhere.",
+  "categories": [
+    { "index_low": 0, "index_high": 50, "label": "Good" },
+    { "index_low": 51, "index_high": 100, "label": "Moderate" },
+    { "index_low": 101, "index_high": 150, "label": "Unhealthy for Sensitive Groups" },
+    { "index_low": 151, "index_high": 200, "label": "Unhealthy" },
+    { "index_low": 201, "index_high": 300, "label": "Very Unhealthy" },
+    { "index_low": 301, "index_high": 500, "label": "Hazardous" }
+  ],
+  "breakpoints": {
+    "PM2.5": {
+      "units": "ug/m3",
+      "averaging": "24-hour average or NowCast",
+      "digits": 1,
+      "revision": "2024 revision of the PM2.5 breakpoints",
+      "rows": [
+        [0, 9.0, 0, 50],
+        [9.1, 35.4, 51, 100],
+        [35.5, 55.4, 101, 150],
+        [55.5, 125.4, 151, 200],
+        [125.5, 225.4, 201, 300],
+        [225.5, 325.4, 301, 500]
+      ]
+    },
+    "PM10": {
+      "units": "ug/m3",
+      "averaging": "24-hour average or NowCast",
+      "digits": 0,
+      "rows": [
+        [0, 54, 0, 50],
+        [55, 154, 51, 100],
+        [155, 254, 101, 150],
+        [255, 354, 151, 200],
+        [355, 424, 201, 300],
+        [425, 604, 301, 500]
+      ]
+    },
+    "O3": {
+      "units": "ppm",
+      "averaging": "8-hour average or NowCast",
+      "digits": 3,
+      "rows": [
+        [0, 0.054, 0, 50],
+        [0.055, 0.07, 51, 100],
+        [0.071, 0.085, 101, 150],
+        [0.086, 0.105, 151, 200],
+        [0.106, 0.2, 201, 300]
+      ],
+      "hourly_rows": [
+        [0.125, 0.164, 101, 150],
+        [0.165, 0.204, 151, 200],
+        [0.205, 0.404, 201, 300],
+        [0.405, 0.604, 301, 500]
+      ],
+      "note": "The 8-hour rows end at 0.200 ppm: above it only the 1-hour rows rate, and without a 1-hour value the index holds at 300."
+    },
+    "NO2": {
+      "units": "ppb",
+      "averaging": "1-hour",
+      "digits": 0,
+      "rows": [
+        [0, 53, 0, 50],
+        [54, 100, 51, 100],
+        [101, 360, 101, 150],
+        [361, 649, 151, 200],
+        [650, 1249, 201, 300],
+        [1250, 2049, 301, 500]
+      ]
+    },
+    "SO2": {
+      "units": "ppb",
+      "averaging": "1-hour",
+      "digits": 0,
+      "rows": [
+        [0, 35, 0, 50],
+        [36, 75, 51, 100],
+        [76, 185, 101, 150],
+        [186, 304, 151, 200]
+      ],
+      "daily_rows": [
+        [305, 604, 201, 300],
+        [605, 1004, 301, 500]
+      ],
+      "note": "A 1-hour SO2 value of 305 ppb or more gives exactly 200 unless a 24-hour average of 305 ppb or more rates on the 24-hour rows."
+    },
+    "CO": {
+      "units": "ppm",
+      "averaging": "8-hour",
+      "digits": 1,
+      "rows": [
+        [0, 4.4, 0, 50],
+        [4.5, 9.4, 51, 100],
+        [9.5, 12.4, 101, 150],
+        [12.5, 15.4, 151, 200],
+        [15.5, 30.4, 201, 300],
+        [30.5, 50.4, 301, 500]
+      ]
+    }
+  }
+}
