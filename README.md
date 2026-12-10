@@ -1,8 +1,8 @@
-# air-quality-mcp
+# air-quality-connector
 
-![PyPI - Version](https://img.shields.io/pypi/v/air-quality-mcp)
-![PyPI - License](https://img.shields.io/pypi/l/air-quality-mcp)
-![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/air-quality-mcp)
+![PyPI - Version](https://img.shields.io/pypi/v/air-quality-connector)
+![PyPI - License](https://img.shields.io/pypi/l/air-quality-connector)
+![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/air-quality-connector)
 
 > MCP connector for the OpenAQ air-quality observations.
 
@@ -13,7 +13,7 @@ The SDK serves everything over MCP: tools, prompts, skills, ontology resources a
 The EEA European Air Quality Index bands and the US EPA AQI breakpoints are
 static reference data — no runtime read from the EEA or the EPA — bundled as
 JSON documents in the package and served as read tools beside the
-observations; `air_quality_mcp/tools.py` declares the same documents as MCP
+observations; `air_quality_connector/tools.py` declares the same documents as MCP
 data resources, so the connector accounts for its whole surface with at least
 one declared data resource. AQI computation is not the connector's job: the
 connector serves the raw observations and the reference facts, and the index
@@ -26,32 +26,32 @@ no ingest stream, never redeclares a domain class, models air quality only
 retention window to the SDK and the engine. Licences ride the evidence
 spine: the OpenAQ terms, with the originating network's licence named per
 station; the EEA bands are CC BY 4.0; the EPA breakpoints are U.S. public
-domain. See `specs/air-quality-mcp/`.
+domain. See `specs/air-quality-connector/`.
 
 ## Tools
 
-The SDK serves one tool per `Api` method of `air_quality_mcp/api_client.py`, named `<prefix>_<method>`. Every tool is read-only.
+The SDK serves one tool per `Api` method of `air_quality_connector/api_client.py`, named `<prefix>_<method>`. Every tool is read-only.
 
 | Tool | What it does |
 |---|---|
-| `air_quality_get_eea_bands` | Read the bundled EEA European Air Quality Index bands (no network). |
-| `air_quality_get_epa_breakpoints` | Read the bundled US EPA AQI breakpoints (no network). |
-| `air_quality_get_station_observations` | GET /v3/locations?bbox=... then GET /v3/locations/{id}/latest: read the station observations of a bounding box. |
+| `air_quality_connector_get_eea_bands` | Read the bundled EEA European Air Quality Index bands (no network). |
+| `air_quality_connector_get_epa_breakpoints` | Read the bundled US EPA AQI breakpoints (no network). |
+| `air_quality_connector_get_station_observations` | GET /v3/locations?bbox=... then GET /v3/locations/{id}/latest: read the station observations of a bounding box. |
 
 Data resources served beside the tools: `reference://eea-bands`, `reference://epa-breakpoints`.
 
 ## Data sources
 
-This connector declares no ingest stream; its surface is the tools above. The reason is stated in `air_quality_mcp/connector_sources.py` and in the spec.
+This connector declares no ingest stream; its surface is the tools above. The reason is stated in `air_quality_connector/connector_sources.py` and in the spec.
 
 ## Installation
 
 ```bash
-pip install air-quality-mcp
-air-quality-mcp --transport stdio
+pip install air-quality-connector
+air-quality-connector --transport stdio
 ```
 
-For HTTP, `air-quality-mcp --transport streamable-http --host 0.0.0.0 --port 8000`. The connector is also published as a container image by the shared release pipeline.
+For HTTP, `air-quality-connector --transport streamable-http --host 0.0.0.0 --port 8000`. The connector is also published as a container image by the shared release pipeline.
 
 ## Configuration
 
@@ -69,7 +69,7 @@ Transport, auth, TLS profile, retries and credential rotation are SDK components
 
 ## Specifications
 
-Every behavior is a row in `specs/air-quality-mcp/` with a bound test (`specs/README.md` indexes the specs). Status is computed, never written.
+Every behavior is a row in `specs/air-quality-connector/` with a bound test (`specs/README.md` indexes the specs). Status is computed, never written.
 
 ## Development
 

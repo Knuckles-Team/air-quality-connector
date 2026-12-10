@@ -3,7 +3,7 @@ requires = ["setuptools>=84.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "air-quality-mcp"
+name = "air-quality-connector"
 version = "0.1.0"
 description = "MCP connector for the OpenAQ air-quality station observations."
 readme = "README.md"
@@ -16,17 +16,17 @@ test = ["pytest>=9.1.1", "pytest-asyncio>=1.4.0", "pytest-timeout>=2.4.0"]
 [project.license]
 text = "MIT"
 
-# The SDK serves the declared connector: `air-quality-mcp` starts the server.
+# The SDK serves the declared connector: `air-quality-connector` starts the server.
 [project.scripts]
-air-quality-mcp = "scion_sdk.cli:serve"
+air-quality-connector = "scion_sdk.cli:serve"
 
 # The one declared identity: the entry-point name is the fleet name.
 [project.entry-points."scion_sdk.connector"]
-air-quality-mcp = "air_quality_mcp:connector"
+air-quality-connector = "air_quality_connector:connector"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["air_quality_mcp*"]
+include = ["air_quality_connector*"]
 
 [tool.setuptools.package-data]
-air_quality_mcp = ["prompts/*.json", "skills/**/*", "ontology/**/*", "reference/*.json"]
+air_quality_connector = ["prompts/*.json", "skills/**/*", "ontology/**/*", "reference/*.json"]

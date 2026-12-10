@@ -1,0 +1,35 @@
+@prefix : <https://knuckles-team.github.io/ontology/connector/air-quality#> .
+@prefix core: <https://knuckles-team.github.io/ontology/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# air-quality-connector ontology — this connector's OWN admin/lifecycle record.
+# It does NOT redeclare the domain classes: air-quality observations have no
+# class in the medulla geospatial-v1 vocabulary (they stay environment-v1
+# territory, whose module keeps its single declaring class), so this
+# connector declares no ingest stream and rolls nothing up through a hint
+# (CONN-AIR-QUALITY-CONNECTOR-R002). The AQI itself is computed engine-side from
+# the EPA breakpoints (MEDULLA-GEOSPATIAL-R003). See
+# CONN-AIR-QUALITY-CONNECTOR-R003 and the binding contracts: medulla
+# specs/geospatial-world-model/contracts/connector-geospatial-mapping.md
+# and scion-sdk specs/scion-source-ingest/contracts/geospatial-live-feed.md.
+#
+# Ethics boundary (mirrors the source project's line): this connector models
+# AIR QUALITY only — no record names a natural person as its subject
+# (CONN-AIR-QUALITY-CONNECTOR-R004).
+
+:AirQualitySyncRun a owl:Class ;
+    rdfs:subClassOf core:Event ;
+    rdfs:label "Air Quality Sync Run" ;
+    rdfs:comment "One bounded sweep of the OpenAQ air-quality surface: a durable record of the ask and its checkpoint, not the ingested data itself." .
+
+:syncsStream a owl:ObjectProperty ;
+    rdfs:label "syncs stream" ;
+    rdfs:comment "Links an AirQualitySyncRun to the surface it swept (the OpenAQ locations and latest reads, or the bundled reference reads)." ;
+    rdfs:domain :AirQualitySyncRun ;
+    rdfs:range xsd:string .
+
+<https://knuckles-team.github.io/ontology/connector/air-quality> a owl:Ontology ;
+    rdfs:label "Air Quality Connector Ontology" ;
+    rdfs:comment "air-quality-connector's own sync-lifecycle bookkeeping. The air-quality observations this connector serves have no class in the geospatial vocabulary; this ontology models only this connector's own admin state, never a second copy of a domain class." .

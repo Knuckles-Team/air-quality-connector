@@ -11,12 +11,12 @@ from unittest.mock import MagicMock
 import pytest
 from fastmcp import FastMCP
 
-from air_quality_mcp.api_client import Api
-from air_quality_mcp.connector_contracts import LOCATIONS
-from air_quality_mcp.connector_sources import SOURCES
-from air_quality_mcp.tools import register_reference_tools
+from air_quality_connector.api_client import Api
+from air_quality_connector.connector_contracts import LOCATIONS
+from air_quality_connector.connector_sources import SOURCES
+from air_quality_connector.tools import register_reference_tools
 
-PKG = Path(__file__).resolve().parents[1] / "air_quality_mcp"
+PKG = Path(__file__).resolve().parents[1] / "air_quality_connector"
 
 
 def _response(payload: Any) -> MagicMock:
@@ -25,8 +25,8 @@ def _response(payload: Any) -> MagicMock:
     return response
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_station_observations_reads_its_endpoints() -> None:
     http = MagicMock()
     http.get.side_effect = [
@@ -52,8 +52,8 @@ def test_station_observations_reads_its_endpoints() -> None:
     ]
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_a_station_without_an_integer_id_is_skipped() -> None:
     http = MagicMock()
     http.get.return_value = _response(
@@ -68,8 +68,8 @@ def test_a_station_without_an_integer_id_is_skipped() -> None:
     assert out["observations"] == []
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 @pytest.mark.parametrize(
     "bbox",
     [
@@ -92,8 +92,8 @@ def test_a_bbox_outside_the_admitted_form_refuses(bbox: str) -> None:
         Api(MagicMock()).get_station_observations(bbox)
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_a_full_page_refuses_the_read() -> None:
     full_catalog = _response({"results": [{"id": i} for i in range(1000)]})
     http = MagicMock()
@@ -110,8 +110,8 @@ def test_a_full_page_refuses_the_read() -> None:
         Api(http).get_station_observations("4,44,5,45")
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_the_reference_reads_carry_their_documents() -> None:
     http = MagicMock()
     api = Api(http)
@@ -142,11 +142,11 @@ def test_the_reference_reads_carry_their_documents() -> None:
         json.loads((PKG / "reference" / name).read_text(encoding="utf-8"))
 
 
-# spec: CONN-AIR-QUALITY-MCP-R001
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R001")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R001
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R001")
 def test_the_reference_documents_are_served_as_data_resources() -> None:
     async def served_uris() -> set[str]:
-        server = FastMCP("air-quality-mcp")
+        server = FastMCP("air-quality-connector")
         register_reference_tools(server)
         resources = await server.list_resources()
         return {str(resource.uri) for resource in resources}
@@ -157,14 +157,14 @@ def test_the_reference_documents_are_served_as_data_resources() -> None:
     }
 
 
-# spec: CONN-AIR-QUALITY-MCP-R002
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R002")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R002
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R002")
 def test_the_declared_sources_stay_empty() -> None:
     assert SOURCES == ()
 
 
-# spec: CONN-AIR-QUALITY-MCP-R003
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R003")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R003
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R003")
 def test_the_ontology_declares_only_sync_bookkeeping() -> None:
     body = (PKG / "ontology" / "air-quality.ttl").read_text(encoding="utf-8")
 
@@ -180,8 +180,8 @@ def test_the_ontology_declares_only_sync_bookkeeping() -> None:
         assert domain_class not in body, f"the connector redeclares {domain_class}"
 
 
-# spec: CONN-AIR-QUALITY-MCP-R004
-@pytest.mark.spec("CONN-AIR-QUALITY-MCP-R004")
+# spec: CONN-AIR-QUALITY-CONNECTOR-R004
+@pytest.mark.spec("CONN-AIR-QUALITY-CONNECTOR-R004")
 def test_the_connector_never_tracks_a_person() -> None:
     for location in LOCATIONS:
         assert all("person" not in held.lower() for held in location.holds)

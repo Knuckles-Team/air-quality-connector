@@ -1,4 +1,4 @@
-# air-quality-mcp
+# air-quality-connector
 
 ## Spec-driven development
 
@@ -20,8 +20,8 @@ Never write code for a row that is not SPECIFIED in this repository's `specs/`. 
 
 ## Connector
 
-Air Quality connector. The operations are the methods of `air_quality_mcp/api_client.py`; the SDK
-serves one tool per method. `air_quality_mcp/auth.py` builds the client, `air_quality_mcp/connector_sources.py`
+Air Quality connector. The operations are the methods of `air_quality_connector/api_client.py`; the SDK
+serves one tool per method. `air_quality_connector/auth.py` builds the client, `air_quality_connector/connector_sources.py`
 declares the data sources. Everything else is an SDK component or a shared pipelines file.
 
 ## Release
@@ -36,7 +36,7 @@ fails when the tag differs from the package version or the version is already on
 2. Merge the bump PR.
 3. At the merged commit, check `git show <commit>:pyproject.toml` carries the intended
    version and that it is unpublished:
-   `curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/air-quality-mcp/X.Y.Z/json` must print `404`.
+   `curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/air-quality-connector/X.Y.Z/json` must print `404`.
 4. Only then push the tag `vX.Y.Z` on that commit.
 5. Confirm the wheel and sdist are on PyPI.
 6. Tag on the wrong commit and nothing published: delete the tag and re-tag. Anything

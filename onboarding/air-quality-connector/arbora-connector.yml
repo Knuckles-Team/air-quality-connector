@@ -1,0 +1,9 @@
+# arbora fleet onboarding entry for one connector.
+{
+  "connector": "air-quality-connector",
+  "server": "air-quality-connector",
+  "transport": "streamable-http",
+  "url": "http://air-quality-connector.apps.svc/mcp",
+  "namespaces": "lazy",
+  "coverage_gate": "ARBORA-FLEET-R060"
+}

@@ -1,3 +1,3 @@
 # Specifications
 
-- [`CONN-AIR-QUALITY-MCP`](air-quality-mcp/spec.md) — Air Quality connector tools.
+- [`CONN-AIR-QUALITY-CONNECTOR`](air-quality-connector/spec.md) — Air Quality connector tools.

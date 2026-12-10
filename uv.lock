@@ -19,7 +19,7 @@ wheels = [
 ]
 
 [[package]]
-name = "air-quality-mcp"
+name = "air-quality-connector"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
