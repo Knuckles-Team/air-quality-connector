@@ -34,6 +34,7 @@ from typing import Any
 
 from scion_sdk.auth.values import resolved_credential
 from scion_sdk.credentials.resolver import CredentialUnavailableError
+from scion_sdk.exceptions import RefusalError
 
 #: One OpenAQ page: a full page means the read exceeds the acquisition limit.
 PAGE_LIMIT = 1000
@@ -63,22 +64,32 @@ def _bbox_box(bbox: str) -> None:
     crossing is the caller's to split (GEV's `splitBox`).
     """
     if len(bbox) > _MAX_BBOX_LEN:
-        raise ValueError(f"bbox {bbox!r} is longer than the admitted form")
+        raise RefusalError(
+            "BAD_BBOX", f"bbox {bbox!r} is longer than the admitted form"
+        )
     fields = bbox.split(",")
     if len(fields) != 4:
-        raise ValueError(f"bbox {bbox!r} is not west,south,east,north")
+        raise RefusalError("BAD_BBOX", f"bbox {bbox!r} is not west,south,east,north")
     try:
         west, south, east, north = (float(field.strip()) for field in fields)
     except ValueError:
-        raise ValueError(f"bbox {bbox!r} is not four finite coordinates") from None
+        raise RefusalError(
+            "BAD_BBOX", f"bbox {bbox!r} is not four finite coordinates"
+        ) from None
     if not all(math.isfinite(value) for value in (west, south, east, north)):
-        raise ValueError(f"bbox {bbox!r} is not four finite coordinates")
+        raise RefusalError("BAD_BBOX", f"bbox {bbox!r} is not four finite coordinates")
     if abs(west) > 180 or abs(east) > 180:
-        raise ValueError(f"bbox {bbox!r} has a longitude outside [-180, 180]")
+        raise RefusalError(
+            "BAD_BBOX", f"bbox {bbox!r} has a longitude outside [-180, 180]"
+        )
     if abs(south) > 90 or abs(north) > 90:
-        raise ValueError(f"bbox {bbox!r} has a latitude outside [-90, 90]")
+        raise RefusalError(
+            "BAD_BBOX", f"bbox {bbox!r} has a latitude outside [-90, 90]"
+        )
     if west >= east or south >= north:
-        raise ValueError(f"bbox {bbox!r} has its min corner at or above its max corner")
+        raise RefusalError(
+            "BAD_BBOX", f"bbox {bbox!r} has its min corner at or above its max corner"
+        )
 
 
 def reference_document(name: str) -> dict[str, Any]:
@@ -142,8 +153,9 @@ class Api:
         ).json()
         stations = catalog.get("results") or []
         if len(stations) >= PAGE_LIMIT:
-            raise ValueError(
-                "the bounding box exceeds the OpenAQ acquisition limit; the catalog pages through the SDK lifecycle"
+            raise RefusalError(
+                "ACQUISITION_LIMIT",
+                "the bounding box exceeds the OpenAQ acquisition limit; the catalog pages through the SDK lifecycle",
             )
         observations: list[dict[str, Any]] = []
         for station in stations:
@@ -156,8 +168,9 @@ class Api:
             ).json()
             rows = latest.get("results") or []
             if len(rows) >= PAGE_LIMIT:
-                raise ValueError(
-                    f"station {location_id} exceeds the OpenAQ acquisition limit"
+                raise RefusalError(
+                    "ACQUISITION_LIMIT",
+                    f"station {location_id} exceeds the OpenAQ acquisition limit",
                 )
             observations.append({"location_id": location_id, "latest": rows})
         return {"bbox": bbox, "stations": stations, "observations": observations}

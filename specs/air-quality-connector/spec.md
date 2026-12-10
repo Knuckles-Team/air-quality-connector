@@ -72,9 +72,9 @@ An analyst agent reads the latest station values for a map box. It uses the valu
 
 **Given** a bbox of four ordered finite coordinates, **When** the agent calls `air_quality_connector_get_station_observations`, **Then** the result holds the bbox, its stations and each station's latest values.
 
-**Given** a bbox outside the admitted form, **When** the agent calls the tool, **Then** the call raises a ValueError that the contract names `BAD_BBOX`, and it sends no request.
+**Given** a bbox outside the admitted form, **When** the agent calls the tool, **Then** the call raises a RefusalError that the contract names `BAD_BBOX`, and it sends no request.
 
-**Given** a page of 1000 rows, **When** the tool reads it, **Then** the call raises a ValueError that the contract names `ACQUISITION_LIMIT`.
+**Given** a page of 1000 rows, **When** the tool reads it, **Then** the call raises a RefusalError that the contract names `ACQUISITION_LIMIT`.
 
 **Given** no network, **When** the agent reads `air_quality_connector_get_eea_bands` or `air_quality_connector_get_epa_breakpoints`, **Then** the bundled document returns.
 
@@ -99,8 +99,8 @@ A privacy reviewer checks that the connector tracks no natural person.
 ### Edge Cases
 
 - A station id that is not an integer is skipped and never enters a request path.
-- A bbox longer than 160 characters, or with an antimeridian crossing, raises the `BAD_BBOX` ValueError.
-- A station whose latest page holds 1000 rows raises the `ACQUISITION_LIMIT` ValueError for the whole read.
+- A bbox longer than 160 characters, or with an antimeridian crossing, raises the `BAD_BBOX` RefusalError.
+- A station whose latest page holds 1000 rows raises the `ACQUISITION_LIMIT` RefusalError for the whole read.
 - The OpenAQ key is missing, empty or unusable as a header: the observation read refuses the `OPENAQ_KEY_UNAVAILABLE` ValueError and sends no request; the reference reads need no key (R005).
 
 ## Requirements
@@ -121,6 +121,6 @@ A privacy reviewer checks that the connector tracks no natural person.
 ## Assumptions
 
 - The OpenAQ v3 API serves the locations and latest reads named in R001, and it needs the account key.
-- The SDK serves one tool per `Api` method and owns the client. The SDK also serves a ValueError as an invalid-params error without the contract code.
+- The SDK serves one tool per `Api` method and owns the client. The SDK also serves a RefusalError as an error carrying its stable code, and a plain ValueError as an invalid-params error without the contract code.
 - The SDK resolves a declared credential when the client builds, so the connector defers the build into the observation read and refuses before it (R005).
 - The engine computes the AQI from the served breakpoints; the connector never does.
