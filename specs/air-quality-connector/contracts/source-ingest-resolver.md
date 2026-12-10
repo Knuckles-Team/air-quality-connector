@@ -2,6 +2,7 @@
 
 Provider: scion-sdk SCION-SOURCE-INGEST-R018
 Consumer: air-quality-connector CONN-AIR-QUALITY-CONNECTOR-R002
+Consumer: air-quality-connector CONN-AIR-QUALITY-CONNECTOR-R003
 
 ## Wire shape
 

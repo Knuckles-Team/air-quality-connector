@@ -1,4 +1,4 @@
-# CONN-AIR-QUALITY-CONNECTOR — Plan
+# CONN-AIR-QUALITY-CONNECTOR — Implementation plan
 
 Governing spec: [spec.md](spec.md). Rows: [requirements.md](requirements.md).
 

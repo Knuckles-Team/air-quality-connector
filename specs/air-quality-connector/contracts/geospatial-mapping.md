@@ -1,11 +1,14 @@
 # Contract — Geospatial vocabulary mapping
 
 Provider: medulla MEDULLA-GEOSPATIAL-R001
+Provider: medulla MEDULLA-GEOSPATIAL-R003
 Consumer: air-quality-connector CONN-AIR-QUALITY-CONNECTOR-R002
+Consumer: air-quality-connector CONN-AIR-QUALITY-CONNECTOR-R003
+Consumer: air-quality-connector CONN-AIR-QUALITY-CONNECTOR-R004
 
 ## Wire shape
 
-The connector declares no ingest stream, so no record crosses this seam. The connector serves raw observations through its read tool. The engine owns the vocabulary and computes the AQI from the served EPA breakpoints.
+The connector declares no ingest stream, so no record crosses this seam. The connector serves raw observations through its read tool. The engine owns the vocabulary, keeps the domain maths (the AQI computation) engine-side and computes it from the served EPA breakpoints; the connector never redeclares a domain class and computes nothing. No geospatial-v1 class names a natural person, and the connector declares none.
 
 ## Refusal codes
 
