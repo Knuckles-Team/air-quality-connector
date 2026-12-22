@@ -1,7 +1,5 @@
 # air-quality-connector
 
-![PyPI - Version](https://img.shields.io/pypi/v/air-quality-connector)
-![PyPI - License](https://img.shields.io/pypi/l/air-quality-connector)
 ![GitHub last commit](https://img.shields.io/github/last-commit/Knuckles-Team/air-quality-connector)
 
 > MCP connector for the OpenAQ air-quality observations.
@@ -46,8 +44,10 @@ This connector declares no ingest stream; its surface is the tools above. The re
 
 ## Installation
 
+The connector is not on a package index yet, so install it from the repository.
+
 ```bash
-pip install air-quality-connector
+pip install "air-quality-connector @ git+https://github.com/Knuckles-Team/air-quality-connector"
 air-quality-connector --transport stdio
 ```
 
