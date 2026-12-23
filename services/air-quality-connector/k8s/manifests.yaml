@@ -22,7 +22,7 @@ spec:
       enableServiceLinks: false
       containers:
       - name: air-quality-connector
-        image: registry.example.invalid/air-quality-connector:0.1.0
+        image: registry.example.invalid/air-quality-connector:0.1.1
         imagePullPolicy: IfNotPresent
         env:
         # Gate-clean placeholder: the deploy environment overlays the real allowlist.

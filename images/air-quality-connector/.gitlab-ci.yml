@@ -2,9 +2,9 @@
 # IMAGE_TAG is the released package version; keep it in step with ARG VERSION.
 variables:
   IMAGE_NAME: 'air-quality-connector'
-  IMAGE_TAG: '0.1.0'
+  IMAGE_TAG: '0.1.1'
   DOCKER_REGISTRY: 'registry.example.invalid'
-  DOCKER_EXTRA_ARGS: "--build-arg VERSION=0.1.0"
+  DOCKER_EXTRA_ARGS: "--build-arg VERSION=0.1.1"
 
 include:
   project: 'pipelines/ci'
