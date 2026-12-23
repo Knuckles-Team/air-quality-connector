@@ -30,3 +30,28 @@ include = ["air_quality_connector*"]
 
 [tool.setuptools.package-data]
 air_quality_connector = ["prompts/*.json", "skills/**/*", "ontology/**/*", "reference/*.json"]
+
+[[tool.autoversioner.extra]]
+path = "air_quality_connector/skills/air-quality-connector-development/SKILL.md"
+template = "  version: '{version}'"
+reason = "Skill loaders show this number."
+
+[[tool.autoversioner.extra]]
+path = "images/air-quality-connector/.gitlab-ci.yml"
+template = "  IMAGE_TAG: '{version}'"
+reason = "The image build passes this release."
+
+[[tool.autoversioner.extra]]
+path = "images/air-quality-connector/.gitlab-ci.yml"
+template = '  DOCKER_EXTRA_ARGS: "--build-arg VERSION={version}"'
+reason = "The image build passes this release."
+
+[[tool.autoversioner.extra]]
+path = "images/air-quality-connector/Dockerfile"
+template = 'ARG VERSION={version}'
+reason = "The image installs this release."
+
+[[tool.autoversioner.extra]]
+path = "services/air-quality-connector/k8s/manifests.yaml"
+template = '        image: registry.example.invalid/air-quality-connector:{version}'
+reason = "The example deployment names this release."
